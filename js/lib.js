@@ -77,7 +77,7 @@ function touchLocalChange() {
     try { localStorage.setItem('_lastLocalChange', new Date().toISOString()); } catch (e) { }
 }
 
-const daysOfWeek = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
+const daysOfWeek = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 const DB = {
     load: function(key, defaultValue) {
         try {
@@ -561,15 +561,27 @@ const SyncGuard = {
     LOCK_NAME: 'planit-lock.json',
     LOCK_STALE_MS: 120000,
 
-    deviceId: (function () {
-        let id = null;
-        try { id = localStorage.getItem('_syncDeviceId'); } catch (e) { }
-        if (!id) {
-            id = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-            try { localStorage.setItem('_syncDeviceId', id); } catch (e) { }
+    _deviceIdFresh: true,
+    get deviceId() {
+        if (this._deviceId === undefined) {
+            let id = null;
+            try { id = localStorage.getItem('_syncDeviceId'); } catch (e) { }
+            if (!id) {
+                id = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+                try { localStorage.setItem('_syncDeviceId', id); } catch (e) { }
+                this._deviceIdFresh = true;
+            } else {
+                this._deviceIdFresh = false;
+            }
+            this._deviceId = id;
         }
-        return id;
-    })(),
+        return this._deviceId;
+    },
+    set deviceId(val) {
+        this._deviceId = val;
+        this._deviceIdFresh = false;
+        try { localStorage.setItem('_syncDeviceId', val); } catch (e) { }
+    },
 
     deviceLabel: (function () {
         try {
@@ -608,6 +620,12 @@ const SyncGuard = {
         Object.keys(remoteObj).forEach(k => { if (!isSessionKey(k)) snap[k] = remoteObj[k]; });
         this._base = snap;
         this._baseRev = remoteObj._rev || null;
+        // Falls unsere deviceId frisch generiert wurde (neue Installation), 
+        // aber die Datei schon eine deviceId hat → diese übernehmen, 
+        // damit keine Schein-Konflikte entstehen
+        if (this._deviceIdFresh && remoteObj._deviceId) {
+            this.deviceId = remoteObj._deviceId;
+        }
     },
 
     // Übernimmt niemals Löschungen: der Merge entscheidet bereits, was gilt.

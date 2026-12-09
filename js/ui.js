@@ -115,6 +115,8 @@ window.exportGradesCSV = function() {
     downloadTextFile(lines.join('\n'), 'notenuebersicht_alle-klassen.csv', 'text/csv');
 };
 
+const weekDays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
+
 window.exportTimetablesPDF = async function() {
     const classes = DB.loadClasses();
     if (!classes.length) { alertModal('Keine Klassen vorhanden.'); return; }
@@ -1118,7 +1120,7 @@ function getDaysForView() {
         const d = getSelectedDate();
         return [d];
     }
-    return daysOfWeek.map((_, i) => {
+    return weekDays.map((_, i) => {
         const d = new Date(currentWeekStart);
         d.setDate(d.getDate() + i);
         return d;
@@ -1169,7 +1171,7 @@ function renderDashboard() {
         const isHol = holidayMap[key];
         const dayAppts = appointments.filter(a => a.date === key);
         const cls = 'tt-day-col' + (isHol ? ' tt-day-holiday' : '') + (dayAppts.length && !isHol ? ' tt-day-appointment' : '');
-        const dayName = isDayView ? formatDateDE(d) : daysOfWeek[i];
+        const dayName = isDayView ? formatDateDE(d) : weekDays[i];
         const abbr = isDayView ? formatDateShort(d) : dayName.substring(0, 2);
         if (isHol) {
             html += '<div class="' + cls + '">' + abbr + (isDayView ? '' : ' <small class="tt-date-small">' + formatDateShort(d) + '</small>') + ' <small style="font-weight:600;color:#0d9488;">' + escapeHtml(isHol) + '</small></div>';
@@ -1223,7 +1225,7 @@ function renderDashboard() {
         }
         html += '<div class="tt-row' + (isPause ? ' tt-pause-row' : '') + '"><div class="tt-time-col">' + timeCellHtml + '</div>';
         viewDates.forEach((d, i) => {
-            const day = isDayView ? daysOfWeek[new Date(d).getDay() === 0 ? 6 : new Date(d).getDay() - 1] : daysOfWeek[i];
+            const day = isDayView ? daysOfWeek[new Date(d).getDay() === 0 ? 6 : new Date(d).getDay() - 1] : weekDays[i];
             const key = formatDateKey(d);
             const isHol = holidayMap[key];
             if (isHol && hideHolidays) {
@@ -1285,7 +1287,7 @@ function openTimetableEditor(preDay, prePeriod) {
     let html = '<div class="modal-header">' +
         '<h2>Stundenplan bearbeiten</h2><button class="btn btn-secondary" onclick="hideModal()">×</button></div>';
     html += '<div class="form-group exam-form">' +
-        '<select id="tt-day">' + daysOfWeek.map((d, i) => {
+        '<select id="tt-day">' + weekDays.map((d, i) => {
             const weekDate = currentWeekStart ? new Date(currentWeekStart.getTime() + i * 86400000) : new Date();
             const dateKey = formatDateKey(weekDate);
             const classEvents = (classes.find(c => c.id === (document.getElementById('tt-course')?.value || ''))?.events || []).filter(e => e.date === dateKey);
@@ -2577,15 +2579,9 @@ if (showHomework) cells += '<td class="plan-hw-other">' + (entry ? (entry.homewo
                   cells += '<td class="pre plan-hw-content-other">' + renderRichText(entry ? (entry.homeworkContent || '') : '') + '</td>';
                 cells += '<td class="row-actions"><button class="btn btn-secondary" onclick="openPlanModal(\'' + classId + '\',\'' + (entry ? entry.id : '') + '\', \'' + date + '\')">✎</button></td>';
                 html += '<tr class="' + rowClass.trim() + '">' + cells + '</tr>';
-            });
-        }
-        html += '</tbody></table></div>';
-        return html;
+        });
     }
-    if (!plan.length) {
-        html += '<p class="subtitle">Noch keine Einträge. Lege die erste Stunde an.</p>';
-        return html;
-    }
+} else {
     if (isGZ) {
         html += '<div class="plan-table-wrap"><table class="grading-table plan-table plan-table-gz"><thead><tr><th>Datum</th><th>Übungsblatt</th><th>Inhalt</th><th></th></tr></thead><tbody>';
         plan.forEach(e => {
@@ -2651,10 +2647,34 @@ if (showHomework) cells += '<td class="plan-hw-other">' + (entry ? (entry.homewo
              cells += '<td class="pre plan-hw-content-other">' + renderRichText(e.homeworkContent || '') + '</td>';
             cells += '<td class="row-actions"><button class="btn btn-secondary" onclick="openPlanModal(\'' + classId + '\',\'' + e.id + '\')">✎</button></td>';
             html += '<tr class="' + rowClass.trim() + '">' + cells + '</tr>';
+         });
+    html += '</tbody>';
+    // Footer: k-Counts pro Blatt
+    html += '<tfoot><tr><td class="hw-sticky-left"><strong>Summe k</strong></td>';
+    worksheets.forEach(w => {
+        if (w.noHw) return;
+        let kCount = 0;
+        students.forEach(s => {
+            const st = status[s.id] || {};
+            const cell = st[gzWorksheetKey(w)] || {};
+            if (cell.absent) kCount++;
         });
-         html += '</tbody></table></div>';
-    }
-    return html;
+        const computerClass = w.isComputerOnly ? ' gz-computer-only' : '';
+        const pendingClass = w.counts ? '' : ' gz-ws-pending';
+        html += '<td class="gz-ws-first' + computerClass + pendingClass + '" style="text-align:center;">' + kCount + '</td>';
+        html += '<td class="' + computerClass + pendingClass + '" style="text-align:center;"></td>';
+        html += '<td class="gz-ws-last' + computerClass + pendingClass + '" style="text-align:center;"></td>';
+        html += '<td class="gz-ws-sep gz-grade-col' + computerClass + pendingClass + '"></td>';
+    });
+    html += '<td class="gz-ws-sep gz-avg-col"></td><td class="hw-sticky-right-last"></td></tr></tfoot>';
+    html += '</table></div>';
+     }
+     }
+     if (!plan.length) {
+         html += '<p class="subtitle">Noch keine Einträge. Lege die erste Stunde an.</p>';
+         return html;
+     }
+     return html;
 }
 
 function filterPlanTable(term) {
@@ -2793,7 +2813,7 @@ function openPlanModal(classId, id, date) {
     const lastDate = plan.length ? plan[plan.length - 1].date : null;
     const defDate = e ? e.date : (date || (DB.nextLessonDate(classId, lastDate) || ''));
     const exNr = e ? e.exerciseNr : nextEx;
-    const hwNr = e ? e.homeworkNr : nextHw;
+    const hwNr = e ? e.homeworkNr : '';
     const hwSheets = e ? (e.homeworkSheets || '') : '';
     const isSupplier = e ? e.supplier : false;
     const isDG = isDGClass(classId);
@@ -2977,7 +2997,7 @@ window.openSupplierModal = function(classId, date) {
     const nextHw = plan.filter(x => x.homeworkNr).length + 1;
     const defDate = date || '';
     const exNr = nextEx;
-    const hwNr = nextHw;
+    const hwNr = '';
     const isGZ = isGZClass(classId);
     let exNrHtml = '';
     if (!isGZ) {
@@ -5451,8 +5471,8 @@ function gzMatrixPrintDocument(matrices) {
                         const gv = parseFloat(c.grade);
                         if (!isNaN(gv)) { sum += gv; cnt++; }
                     }
-                    // Fehlend zaehlt wie in der App: Note leer oder "fehlt"
-                    if (!c.grade || c.grade === 'missing') missing++;
+                    // Fehlend zaehlt wie in der App: Note leer, "fehlt" oder x (nicht abgegeben)
+                    if (!c.grade || c.grade === 'missing' || c.received === 'x') missing++;
                 }
             });
             body += '<tr><td class="nm">' + escapeHtml(r.student.name) + '</td>' + tds +
@@ -5635,7 +5655,8 @@ function renderGZGrades(classId) {
     // Status-Schlüssel: für Stunden ohne ÜB-Nummer wird das Datum als Schlüssel verwendet
     function wsKey(w) { return gzWorksheetKey(w); }
     let html = '<div class="view-header"><div><h2>ÜB Noten</h2><p class="subtitle">Schalter pro Blatt: Ausstehend → Ausgegeben → Nur Computer → Ausstehend. Ausstehende Blätter werden nicht als fehlend gewertet und fließen nicht in Ø, Berechnet, PDF und CSV ein. · k = bei Ausgabe nicht anwesend (gelb) · Blatt: x = nicht bekommen (rot), ng = nachgebracht (grün) · Mat/Lap = Material/Laptop bei dieser Stunde vergessen.</p></div>' +
-        '<div style="display:flex;gap:10px;flex-shrink:0;">' +
+        '<div style="display:flex;gap:10px;flex-shrink:0;align-items:center;">' +
+        '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" id="gz-show-grades" checked onchange="toggleGZGradesColumn(this.checked)"> Note-Spalte anzeigen</label>' +
         '<button class="btn btn-secondary" onclick="window.printGZGradeMatrix(\'' + classId + '\')">🖨️ Notenliste drucken</button>' +
         '<button class="btn btn-secondary" onclick="window.exportGZGradeMatrixCSV(\'' + classId + '\')">📊 Notenliste (CSV)</button></div></div>';
     if (!students.length) {
@@ -5663,14 +5684,14 @@ function renderGZGrades(classId) {
         const pendingClass = w.counts ? '' : ' gz-ws-pending';
         html += '<th colspan="' + colspan + '" class="gz-ws-sep' + computerClass + pendingClass + '"><div class="gz-ws-head"><span class="gz-ws-nr">' + (w.nr ? w.nr : '–') + '</span><span class="gz-ws-toggle-btn">' + toggleBtn + '</span>' + notRcvdBadge + '</div><div class="gz-ws-meta"><small>' + escapeHtml(w.title || '') + '</small><small>' + formatDateDE(w.date || '') + '</small></div>' + co + '</th>';
     });
-    html += '<th rowspan="2" class="gz-ws-sep hw-sticky-left">Ø ÜB</th><th rowspan="2" class="hw-sticky-right-last">Fehlend</th></tr><tr>';
+    html += '<th rowspan="2" class="gz-ws-sep gz-avg-col">Ø ÜB</th><th rowspan="2" class="hw-sticky-right-last">Fehlend</th></tr><tr>';
     worksheets.forEach(w => {
         const computerClass = w.isComputerOnly ? ' gz-computer-only' : '';
         const pendingClass = w.counts ? '' : ' gz-ws-pending';
         if (w.noHw) {
             html += '<th class="gz-ws-sep gz-ws-nohw' + computerClass + pendingClass + '">k</th><th class="gz-ws-last gz-ws-nohw' + computerClass + pendingClass + '">Verg.</th>';
         } else {
-            html += '<th class="gz-ws-first ' + (computerClass + pendingClass).trim() + '">k</th><th class="' + (computerClass + pendingClass).trim() + '">Abg</th><th class="gz-ws-last' + computerClass + pendingClass + '">Verg.</th><th class="gz-ws-sep' + computerClass + pendingClass + '">Note</th>';
+            html += '<th class="gz-ws-first ' + (computerClass + pendingClass).trim() + '">k</th><th class="' + (computerClass + pendingClass).trim() + '">Abg</th><th class="gz-ws-last' + computerClass + pendingClass + '">Verg.</th><th class="gz-ws-sep gz-grade-col' + computerClass + pendingClass + '">Note</th>';
         }
     });
     html += '</tr></thead><tbody>';
@@ -5679,14 +5700,14 @@ function renderGZGrades(classId) {
         html += '<tr><td class="hw-sticky-left">' + studentNameHtml(s) + '</td>';
         let sum = 0, count = 0, missingCount = 0;
         const missingList = [];
-    worksheets.forEach(w => {
+        worksheets.forEach(w => {
             const k = wsKey(w);
             const cell = st[k] || {};
             const grade = cell.grade || '';
             const absent = !!cell.absent;
             const received = cell.received || '';
             if (!w.noHw && w.counts) {
-                if (grade === '' || grade === 'missing') {
+                if (grade === '' || grade === 'missing' || received === 'x') {
                     missingCount++;
                     missingList.push(w.nr);
                 }
@@ -5710,7 +5731,7 @@ function renderGZGrades(classId) {
             html += '<td class="gz-ws-last' + noHwClass + ' ' + (computerClass + pendingClass).trim() + '" style="text-align:center;"><button class="gz-toggle ' + forgotClass + '" title="Vergessen: leer=nichts, Mat=Material, Lap=Laptop" onclick="cycleGZForgotten(\'' + classId + '\',\'' + w.date + '\',\'' + s.id + '\')">' + forgotLabel + '</button></td>';
             if (!w.noHw) {
                 const gradeOptions = cls.useHalfGrades ? [1,1.5,2,2.5,3,3.5,4,5] : [1,2,3,4,5];
-                html += '<td class="gz-ws-sep' + computerClass + pendingClass + '"><select class="gz-grade-select' + gradeSelectClass + '" onchange="setGZWorksheetGrade(\'' + classId + '\',\'' + s.id + '\',\'' + k + '\',this.value)">' +
+                html += '<td class="gz-ws-sep gz-grade-col' + computerClass + pendingClass + '"><select class="gz-grade-select' + gradeSelectClass + '" onchange="setGZWorksheetGrade(\'' + classId + '\',\'' + s.id + '\',\'' + k + '\',this.value)">' +
                     '<option value="">–</option>' +
                     gradeOptions.map(g => '<option value="' + g + '"' + (grade == g ? ' selected' : '') + '>' + g + '</option>').join('') +
                     '<option value="seen"' + (grade === 'seen' ? ' selected' : '') + '>ges</option>' +
@@ -5723,7 +5744,31 @@ const avg = count > 0 ? (sum / count).toFixed(2) : '–';
             '<td class="hw-sticky-right-last"><button class="btn btn-secondary" onclick="showMissingWorksheetsModal(\'' + classId + '\',\'' + s.id + '\',' + missingCount + ',\'' + missingJson + '\')">' + missingCount + '</button></td>';
         html += '</tr>';
     });
-    html += '</tbody></table></div>';
+    html += '</tbody>';
+    // Footer: k-Counts pro Blatt
+    html += '<tfoot><tr><td class="hw-sticky-left"><strong>Summe k</strong></td>';
+    worksheets.forEach(w => {
+        let kCount = 0;
+        students.forEach(s => {
+            const st = status[s.id] || {};
+            const cell = st[gzWorksheetKey(w)] || {};
+            if (cell.absent) kCount++;
+        });
+        const computerClass = w.isComputerOnly ? ' gz-computer-only' : '';
+        const pendingClass = w.counts ? '' : ' gz-ws-pending';
+        const kLabel = kCount > 0 ? '<span style="display:block;margin-top:2px;font-size:10px;color:#f59e0b;font-weight:600;">abw</span>' : '';
+        if (w.noHw) {
+            html += '<td class="gz-ws-first' + computerClass + pendingClass + '" style="text-align:center;">' + kCount + kLabel + '</td>';
+            html += '<td class="gz-ws-last' + computerClass + pendingClass + '" style="text-align:center;"></td>';
+        } else {
+            html += '<td class="gz-ws-first' + computerClass + pendingClass + '" style="text-align:center;">' + kCount + kLabel + '</td>';
+            html += '<td class="' + computerClass + pendingClass + '" style="text-align:center;"></td>';
+            html += '<td class="gz-ws-last' + computerClass + pendingClass + '" style="text-align:center;"></td>';
+            html += '<td class="gz-ws-sep gz-grade-col' + computerClass + pendingClass + '"></td>';
+        }
+    });
+    html += '<td class="gz-ws-sep gz-avg-col"></td><td class="hw-sticky-right-last"></td></tr></tfoot>';
+    html += '</table></div>';
     return html;
 }
 
@@ -5787,6 +5832,8 @@ function updateGZGradeRow(classId, studentId, wsNr) {
     const missingList = [];
     let selIdx = 0;
     let targetSel = null;
+    const status = DB.loadWorksheetStatus(classId);
+    const st = status[studentId] || {};
     worksheets.forEach(w => {
         if (w.noHw) return;
         const sel = selects[selIdx++];
@@ -5794,9 +5841,10 @@ function updateGZGradeRow(classId, studentId, wsNr) {
         if (gzWorksheetKey(w) === targetKey) targetSel = sel;
         sel.className = 'gz-grade-select' + (sel.value ? ' gz-grade-' + sel.value : '');
         if (!w.counts) return;
-        // Gleiche Semantik wie renderGZGrades: nur eine leere Note zaehlt als
-        // fehlend. "ges" ist keine Note und weder fehlend noch im Mittelwert.
-        if (!sel.value) { missing++; missingList.push(w.nr); }
+        // Gleiche Semantik wie renderGZGrades: fehlend = leere Note oder received === 'x'
+        const cell = st[gzWorksheetKey(w)] || {};
+        const received = cell.received || '';
+        if (!sel.value || received === 'x') { missing++; missingList.push(w.nr); }
         else {
             const g = parseFloat(sel.value);
             if (!isNaN(g)) { sum += g; count++; }
@@ -6128,6 +6176,17 @@ window.cycleGZForgotten = function(classId, date, studentId) {
     data[date].laptop = lap;
     DB.saveForgotMaterial(classId, data);
     renderGrading();
+};
+
+window.toggleGZGradesColumn = function(show) {
+    const table = document.getElementById('gz-grades-table');
+    if (!table) return;
+    // Nur die Ø ÜB Spalte (vorletzte Spalte, gz-avg-col)
+    const cols = table.querySelectorAll('tbody td.gz-avg-col, thead th.gz-avg-col, tfoot td.gz-avg-col');
+    cols.forEach(c => c.style.display = show ? '' : 'none');
+    // Checkbox synchronisieren
+    const cb = document.getElementById('gz-show-grades');
+    if (cb) cb.checked = show;
 };
 
 window.addGZForgottenEntry = function(classId) {

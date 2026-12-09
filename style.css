@@ -91,13 +91,24 @@
 #gz-grades-table th.gz-computer-only,
 #gz-grades-table th.gz-ws-sep.gz-computer-only,
 #gz-grades-table th.gz-ws-last.gz-computer-only,
+#gz-grades-table th.gz-grade-col.gz-computer-only,
 #gz-grades-table th[class*="gz-computer-only"],
 #gz-grades-table thead th.gz-computer-only,
 #gz-grades-table thead tr th.gz-computer-only {
         background: #dcfce7 !important;
         color: #052e16 !important;
     }
-
+#gz-grades-table td.gz-ws-last.gz-computer-only,
+#gz-grades-table td.gz-grade-col.gz-computer-only {
+        background: #dcfce7 !important;
+        color: #052e16 !important;
+    }
+    /* Header rows for computer-only Verg. column - override sticky background */
+    #gz-grades-table thead tr:first-child th.gz-ws-last.gz-computer-only,
+    #gz-grades-table thead tr:nth-child(2) th.gz-ws-last.gz-computer-only {
+        background: #dcfce7 !important;
+        color: #052e16 !important;
+    }
 #gz-grades-table .gz-computer-only .gz-grade-select {
         background: rgba(22, 163, 74, 0.22) !important;
         color: #065f46 !important;
@@ -1608,6 +1619,12 @@ select.grade-input option {
         z-index: 20;
     }
 
+    /* Note-Spalte (Select) - NICHT sticky, nur Ø ÜB bleibt sichtbar */
+    #gz-grades-table th.gz-grade-col,
+    #gz-grades-table td.gz-grade-col {
+        background: var(--bg-panel) !important;
+    }
+
 /* Note-Spalte (Select) */
     #gz-grades-table td.gz-ws-sep {
         padding: 0 3px !important;
@@ -1621,6 +1638,31 @@ select.grade-input option {
         min-width: 36px !important;
         max-width: 42px !important;
         padding: 0 2px !important;
+    }
+    /* Ø ÜB Spalte sticky rechts, direkt vor Fehlend */
+    #gz-grades-table th.gz-avg-col,
+    #gz-grades-table td.gz-avg-col {
+        position: -webkit-sticky;
+        position: sticky;
+        right: 52px; /* Breite der Fehlend-Spalte */
+        background: var(--bg-panel) !important;
+        z-index: 15;
+    }
+    #gz-grades-table thead tr:first-child th.gz-avg-col {
+        z-index: 30;
+    }
+    #gz-grades-table thead tr:nth-child(2) th.gz-avg-col {
+        top: 68px;
+        z-index: 25;
+    }
+    /* Ø ÜB Header mit rowspan=2 - sticky */
+    #gz-grades-table thead th.gz-avg-col[rowspan] {
+        position: -webkit-sticky;
+        position: sticky;
+        right: 52px;
+        top: 0;
+        background: var(--bg-panel) !important;
+        z-index: 30;
     }
     /* Header-Trennlinien: NUR nach "Verg" (gz-ws-last), keine anderen Trennlinien */
     /* Erste Reihe: nach "Verg" (gz-ws-last) jedes Blatts */
@@ -1790,6 +1832,7 @@ select.grade-input option {
 #gz-grades-table th.gz-computer-only,
 #gz-grades-table th.gz-ws-sep.gz-computer-only,
 #gz-grades-table th.gz-ws-last.gz-computer-only,
+#gz-grades-table th.gz-grade-col.gz-computer-only,
 #gz-grades-table th[class*="gz-computer-only"],
 #gz-grades-table thead th.gz-computer-only,
 #gz-grades-table thead tr th.gz-computer-only {
@@ -1797,10 +1840,20 @@ select.grade-input option {
         color: #052e16 !important;
         font-weight: 600;
     }
-
+#gz-grades-table td.gz-ws-last.gz-computer-only,
+#gz-grades-table td.gz-grade-col.gz-computer-only {
+        background: #dcfce7 !important;
+        color: #052e16 !important;
+    }
+    /* Header rows for computer-only Verg. column - override sticky background */
+    #gz-grades-table thead tr:first-child th.gz-ws-last.gz-computer-only,
+    #gz-grades-table thead tr:nth-child(2) th.gz-ws-last.gz-computer-only {
+        background: #dcfce7 !important;
+        color: #052e16 !important;
+    }
 #gz-grades-table .gz-computer-only .gz-grade-select {
     background: rgba(22, 163, 74, 0.35) !important;
-    color: #4ade80 !important;
+    color: #065f46 !important;
     font-weight: 600;
 }
 
@@ -1816,13 +1869,19 @@ select.grade-input option {
 }
 /* Trennlinie bei "nur Computer" Zellen dennoch sichtbar */
 #gz-grades-table tbody td.gz-computer-only {
-    border-bottom: 3px solid #ff0000 !important;
-    box-shadow: inset 0 3px 0 #ff0000 !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    box-shadow: inset 0 1px 0 var(--border-color) !important;
 }
 /* Auch Nachbarzellen rechts davon keine linke Grenze */
 #gz-grades-table .gz-computer-only + td,
 #gz-grades-table .gz-computer-only + th {
     border-left: none !important;
+}
+
+/* Inaktive Toggle-Buttons in "nur Computer" Spalten hell (nur Dark Mode) */
+[data-theme="dark"] #gz-grades-table tbody td.gz-computer-only button.gz-toggle:not(.active):not(.gz-recv-x):not(.gz-recv-ng):not(.gz-mat):not(.gz-lap) {
+    background: #3a3f4a !important;
+    color: var(--text-main) !important;
 }
 /* Sticky-left Spalte sauber halten bei Computer-only Spalten */
 #gz-grades-table tr:has(.gz-computer-only) .hw-sticky-left {
@@ -1836,7 +1895,7 @@ select.grade-input option {
     padding: 4px 6px;
     border-radius: 6px;
     border: 1px solid var(--border-color);
-    background: var(--bg-dark);
+    background: var(--bg-panel-hover);
     color: var(--text-main);
     cursor: pointer;
 }
@@ -1852,7 +1911,7 @@ select.grade-input option {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--bg-dark);
+    background: var(--bg-panel-hover);
     color: var(--text-main);
     width: auto;
 }
@@ -4644,16 +4703,14 @@ table tbody tr:focus-within > td.exam-sticky-left {
     background-color: var(--row-active-name-bg) !important;
 }
 
-/* Tabellen mit eigener ID: deren Sticky-Spalte hat eine eigene
-   Hintergrundregel, deshalb hier ID-genau nachziehen */
-#collection-table tbody tr:focus-within > td.hw-sticky-left,
-#gz-project-table tbody tr:focus-within > td.hw-sticky-left,
-#mitarbeit-table tbody tr:focus-within > td.hw-sticky-left,
-#overview-table tbody tr:focus-within > td.hw-sticky-left,
-#gz-overview-table tbody tr:focus-within > td.hw-sticky-left,
-#pruefungen-table tbody tr:focus-within > td.hw-sticky-left,
-#dg-project-table tbody tr:focus-within > td.hw-sticky-left {
-    background-color: var(--row-active-name-bg) !important;
+/* Force light background for inactive GZ toggle buttons - maximum specificity (DARK MODE ONLY) */
+[data-theme="dark"] #gz-grades-table tbody tr td button.gz-toggle.gz-k:not(.active),
+[data-theme="dark"] #gz-grades-table tbody tr td button.gz-toggle.gz-mat:not(.active),
+[data-theme="dark"] #gz-grades-table tbody tr td button.gz-toggle.gz-lap:not(.active),
+[data-theme="dark"] #gz-grades-table tbody tr td button.gz-toggle:not(.gz-k):not(.gz-mat):not(.gz-lap):not(.gz-recv-x):not(.gz-recv-ng):not(.active) {
+    background: #3a3f4a !important;
+    color: var(--text-main) !important;
+    border-color: var(--border-color) !important;
 }
 
 
